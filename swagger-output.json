@@ -1,0 +1,446 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "bin-chicken-api",
+    "description": "Swagger Spec",
+    "version": "1.0.0"
+  },
+  "host": "localhost:3000",
+  "basePath": "/",
+  "schemes": [
+    "http"
+  ],
+  "paths": {
+    "/projects": {
+      "get": {
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Project"
+              },
+              "xml": {
+                "name": "main"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/roles": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Role"
+              },
+              "xml": {
+                "name": "main"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/work-types": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WorkType"
+              },
+              "xml": {
+                "name": "main"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/time-entries": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "format": "date",
+            "description": "Day to list time entries for, as YYYY-MM-DD."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/TimeEntry"
+              },
+              "xml": {
+                "name": "main"
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        }
+      },
+      "post": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "description": "The time entry to create.",
+            "schema": {
+              "$ref": "#/definitions/NewTimeEntry"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "$ref": "#/definitions/CreatedTimeEntry"
+            }
+          },
+          "400": {
+            "description": "Missing or invalid request body"
+          },
+          "401": {
+            "description": "Missing or invalid credentials"
+          },
+          "409": {
+            "description": "The site did not save the entry, e.g. it overlaps an existing time entry"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "Project": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "description": {
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "projectId",
+        "description"
+      ]
+    },
+    "Role": {
+      "type": "object",
+      "properties": {
+        "roleId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "description": {
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "roleId",
+        "description"
+      ]
+    },
+    "WorkType": {
+      "type": "object",
+      "properties": {
+        "workTypeId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "description": {
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "required": [
+        "workTypeId",
+        "description"
+      ]
+    },
+    "TimeEntry": {
+      "type": "object",
+      "properties": {
+        "timeEntryId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "projectId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "projectName": {
+          "type": "string"
+        },
+        "roleId": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roleName": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "workTypeId": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workTypeName": {
+          "type": "string",
+          "x-nullable": true
+        },
+        "taskId": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "The requested day, as YYYY-MM-DD."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "24-hour HH:mm, e.g. \"08:45\"."
+        },
+        "endTime": {
+          "type": "string",
+          "description": "24-hour HH:mm, e.g. \"17:30\"."
+        },
+        "allDay": {
+          "type": "boolean"
+        },
+        "hours": {
+          "type": "number"
+        },
+        "billableHours": {
+          "type": "number"
+        },
+        "billable": {
+          "type": "boolean"
+        },
+        "publicNotes": {
+          "type": "string"
+        },
+        "privateNotes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "timeEntryId",
+        "projectId",
+        "projectName",
+        "roleId",
+        "roleName",
+        "workTypeId",
+        "workTypeName",
+        "taskId",
+        "date",
+        "startTime",
+        "endTime",
+        "allDay",
+        "hours",
+        "billableHours",
+        "billable",
+        "publicNotes",
+        "privateNotes"
+      ]
+    },
+    "NewTimeEntry": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Day to enter the time on, as YYYY-MM-DD."
+        },
+        "startTime": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "24-hour HH:mm, e.g. \"08:45\"."
+        },
+        "endTime": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "24-hour HH:mm, e.g. \"17:30\". Must be after startTime on the same day."
+        },
+        "projectId": {
+          "type": "integer",
+          "exclusiveMinimum": true,
+          "maximum": 9007199254740991,
+          "description": "From GET /projects.",
+          "minimum": 0
+        },
+        "roleId": {
+          "type": "integer",
+          "exclusiveMinimum": true,
+          "maximum": 9007199254740991,
+          "description": "From GET /projects/{projectId}/roles.",
+          "minimum": 0
+        },
+        "workTypeId": {
+          "type": "integer",
+          "exclusiveMinimum": true,
+          "maximum": 9007199254740991,
+          "description": "From GET /projects/{projectId}/work-types.",
+          "minimum": 0
+        },
+        "publicNotes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Notes shown on the time entry. Required, must not be blank."
+        }
+      },
+      "required": [
+        "date",
+        "startTime",
+        "endTime",
+        "projectId",
+        "roleId",
+        "workTypeId",
+        "publicNotes"
+      ]
+    },
+    "CreatedTimeEntry": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Day to enter the time on, as YYYY-MM-DD."
+        },
+        "startTime": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "24-hour HH:mm, e.g. \"08:45\"."
+        },
+        "endTime": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "24-hour HH:mm, e.g. \"17:30\". Must be after startTime on the same day."
+        },
+        "projectId": {
+          "type": "integer",
+          "exclusiveMinimum": true,
+          "maximum": 9007199254740991,
+          "description": "From GET /projects.",
+          "minimum": 0
+        },
+        "roleId": {
+          "type": "integer",
+          "exclusiveMinimum": true,
+          "maximum": 9007199254740991,
+          "description": "From GET /projects/{projectId}/roles.",
+          "minimum": 0
+        },
+        "workTypeId": {
+          "type": "integer",
+          "exclusiveMinimum": true,
+          "maximum": 9007199254740991,
+          "description": "From GET /projects/{projectId}/work-types.",
+          "minimum": 0
+        },
+        "publicNotes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Notes shown on the time entry. Required, must not be blank."
+        },
+        "timeEntryId": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The id the site gave the saved entry, or null if it could not be found after saving."
+        }
+      },
+      "required": [
+        "date",
+        "startTime",
+        "endTime",
+        "projectId",
+        "roleId",
+        "workTypeId",
+        "publicNotes",
+        "timeEntryId"
+      ]
+    }
+  }
+}
