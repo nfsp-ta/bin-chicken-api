@@ -9,7 +9,7 @@ services:
     shm_size: 1gb
     environment:
       BIN_CHICKEN_URL: CHANGE_ME   # full URL of the site's TimeEntryHome.aspx page
-      PUBLIC_HOST: CHANGE_ME       # e.g. bin-chicken.example.com, used by the /scalar docs
+      PUBLIC_HOST: CHANGE_ME       # bin-chicken.<your domain>, used by the /scalar docs
       PORT: 3000
     ports:
       # Host port 3077 -> container 3000. Only nginx should talk to this port;

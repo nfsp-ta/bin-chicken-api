@@ -24,7 +24,7 @@ caller sends. Open to everyone, anyone could use it to try passwords against
 that site from your home IP (possible lockouts, and the site's owner sees the
 traffic coming from you), or tie up the NAS by starting browsers. Pick one gate:
 
-1. **API key in nginx (default in `nginx/bin-chicken.conf`).** Callers send
+1. **API key in Nginx Proxy Manager (what these files set up).** Callers send
    `X-Api-Key: <key>` as well as their Basic credentials. Requests without it get 403.
 2. **IP allowlist.** Replace the key check with `allow <your IP>; deny all;`.
 3. **VPN only.** Don't publish it at all, and reach it over WireGuard or Tailscale.
@@ -48,26 +48,34 @@ settings > Change visibility), or add a GHCR credential in TrueNAS
 
 Don't forward port 3077 on your router. Only nginx should reach it.
 
-### 3. nginx
+### 3. Nginx Proxy Manager
 
-1. Copy `nginx/bin-chicken.conf` into your nginx config (for example `conf.d/`).
-   The `limit_*_zone` and `map` lines must sit in the `http {}` context.
-2. Replace `bin-chicken.example.com`, the certificate paths, the upstream IP,
-   and `CHANGE_ME_LONG_RANDOM_KEY` (`openssl rand -hex 32`).
-3. Get a certificate the same way you did for Immich and Jellyfin (for example
-   `certbot certonly --webroot` or your wildcard cert).
-4. `nginx -t`, then `nginx -s reload`.
+The API key and rate limits live only in Proxy Manager. The app itself knows
+nothing about the key, so changing it never needs a redeploy.
 
-If you use Nginx Proxy Manager instead of hand-written config: add a Proxy Host
-for the subdomain pointing at `<truenas-ip>:3077`, request an SSL cert, turn on
-Force SSL and HSTS, and put the `if ($http_x_api_key != "...") { return 403; }`
-check in the Advanced tab.
+1. Generate a key: `openssl rand -hex 32`. Keep it somewhere safe (a password manager).
+2. Copy `nginx/npm-http_top.conf` to `/data/nginx/custom/http_top.conf` inside
+   NPM's data folder (on TrueNAS, the dataset or host path mounted at `/data`
+   in the NPM app). Put your key in place of `CHANGE_ME_LONG_RANDOM_KEY`.
+   Restart the NPM app so it loads the file.
+3. In NPM: Hosts > Proxy Hosts > **Add Proxy Host**.
+   - Domain: `bin-chicken.<your domain>`
+   - Scheme `http`, Forward Hostname/IP: your TrueNAS LAN IP, Forward Port: `3077`
+   - Turn on Block Common Exploits. Leave Websockets off.
+   - SSL tab: Request a new Let's Encrypt certificate, and turn on Force SSL, HTTP/2 and HSTS.
+   - Advanced tab: paste `nginx/npm-advanced.conf`.
+4. Save. NPM checks the config and refuses to save if anything is wrong.
+
+To change the key later, edit `http_top.conf` and restart NPM.
+
+If you ever move to hand-written nginx, `nginx/bin-chicken.conf` is the same
+setup as a single site file.
 
 ### 4. DNS
 
 Add the record the same way as your other apps:
 
-- `A bin-chicken.example.com -> <your public IP>` (or a `CNAME` to the name
+- `A bin-chicken.<your domain> -> <your public IP>` (or a `CNAME` to the name
   your Immich/Jellyfin records already use, if you have dynamic DNS).
 
 Ports 80 and 443 should already be forwarded to nginx for the other apps, so no
@@ -76,9 +84,9 @@ router change is needed.
 ### 5. Check it
 
 ```bash
-curl -i https://bin-chicken.example.com/projects                       # 403 (no key)
-curl -i -H "X-Api-Key: $KEY" https://bin-chicken.example.com/projects  # 401 (no credentials)
-curl -u "user:pass" -H "X-Api-Key: $KEY" https://bin-chicken.example.com/projects
+curl -i https://bin-chicken.<your domain>/projects                       # 403 (no key)
+curl -i -H "X-Api-Key: $KEY" https://bin-chicken.<your domain>/projects  # 401 (no credentials)
+curl -u "user:pass" -H "X-Api-Key: $KEY" https://bin-chicken.<your domain>/projects
 ```
 
 ## Updating
