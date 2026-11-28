@@ -1,0 +1,29 @@
+# TrueNAS SCALE 24.10+ : Apps > Discover Apps > (⋮) Install via YAML, paste this.
+# Replace the two CHANGE_ME values first.
+services:
+  bin-chicken-api:
+    image: ghcr.io/nfsp-ta/bin-chicken-api:latest
+    restart: unless-stopped
+    init: true
+    # Chromium needs more shared memory than Docker's 64 MB default.
+    shm_size: 1gb
+    environment:
+      BIN_CHICKEN_URL: CHANGE_ME   # full URL of the site's TimeEntryHome.aspx page
+      PUBLIC_HOST: CHANGE_ME       # e.g. bin-chicken.example.com, used by the /scalar docs
+      PORT: 3000
+    ports:
+      # Host port 3077 -> container 3000. Only nginx should talk to this port;
+      # do NOT forward it on the router.
+      - "3077:3000"
+    # Each request starts a Chromium, so cap what the app can take from the NAS.
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/pwuser

@@ -50,6 +50,7 @@ The app reads these environment variables:
 | --- | --- | --- |
 | `BIN_CHICKEN_URL` | yes | Full URL of the time entry home page on the time tracking site, which every request loads first. |
 | `PORT` | no | Port the server listens on. Defaults to `3000`. |
+| `PUBLIC_HOST` | no | Public host name behind a reverse proxy (e.g. `bin-chicken.example.com`). When set, the `/scalar` docs send requests to `https://<PUBLIC_HOST>` instead of `localhost`. |
 
 `npm run serve` loads it from a `.env` file via `node --env-file=.env`:
 
@@ -107,6 +108,7 @@ curl -u "your.username:your-password" http://localhost:3000/projects
 | `types.d.ts` | Extends Express's `Request` (`projectId`, `date`) |
 | `swagger-output.json` | Generated OpenAPI spec (committed on purpose) |
 | `dist/` | Build output (git-ignored) |
+| `Dockerfile`, `deploy/` | Container image and TrueNAS + nginx deployment (see [deploy/README.md](deploy/README.md)) |
 
 ## Gotchas
 

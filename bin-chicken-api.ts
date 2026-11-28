@@ -7,6 +7,11 @@ import { timeEntriesRouter } from './controllers/time-entries.js';
 
 const port = Number(process.env.PORT) || 3000;
 
+// The committed spec points at localhost:3000. Behind a reverse proxy, set PUBLIC_HOST
+// (e.g. bin-chicken.example.com) so the Scalar "Try it" requests go to the public https URL.
+const publicHost = process.env.PUBLIC_HOST;
+const spec = publicHost ? { ...swaggerDocument, host: publicHost, schemes: ['https'] } : swaggerDocument;
+
 const app = express();
 
 app.use(express.json());
@@ -15,7 +20,7 @@ app.use(
   '/scalar',
   Scalar({
     spec: {
-      content: swaggerDocument,
+      content: spec,
     },
   })
 );
