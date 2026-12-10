@@ -57,3 +57,40 @@ export const withSitePage =
       await browser?.close();
     }
   };
+
+// Posts the site's WebForms form back as if the control named `target` raised an
+// event, and waits for the new page.
+//
+// The site's own __doPostBack goes through the MS Ajax PageRequestManager, whose
+// caller inspection throws under Playwright's strict-mode evaluate wrapper (and
+// fails silently from a timer). So fill in the standard hidden fields and submit
+// the form directly, which is what the plain __doPostBack does, and gives a real
+// navigation to wait on.
+export const postBack = async (page: Page, target: string, argument: string) => {
+  await Promise.all([
+    // The POST response arrives before the new document is in place, so wait
+    // for the new page's load event, not the response, or later evaluate()
+    // calls can run in the old page's context as it is torn down.
+    page.waitForEvent('load'),
+    page.evaluate(
+      ({ target, argument }) => {
+        const form = document.forms[0]!;
+        const field = (name: string) => {
+          let input = form.elements.namedItem(name) as HTMLInputElement | null;
+          if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            form.appendChild(input);
+          }
+          return input;
+        };
+        field('__EVENTTARGET').value = target;
+        field('__EVENTARGUMENT').value = argument;
+        form.submit();
+      },
+      { target, argument },
+    ),
+  ]);
+  await page.waitForLoadState('networkidle');
+};

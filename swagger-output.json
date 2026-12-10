@@ -146,6 +146,48 @@
           }
         }
       }
+    },
+    "/time-entries/{timeEntryId}": {
+      "delete": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "timeEntryId",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "description": "From GET /time-entries."
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "format": "date",
+            "description": "Day the time entry is on, as YYYY-MM-DD. The site only shows one week at a time, so it needs the day to find the entry."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted. The body is the entry as it was before deleting.",
+            "schema": {
+              "$ref": "#/definitions/TimeEntry"
+            }
+          },
+          "400": {
+            "description": "Invalid time entry id or date"
+          },
+          "401": {
+            "description": "Missing or invalid credentials"
+          },
+          "404": {
+            "description": "No time entry with that id on that day"
+          },
+          "409": {
+            "description": "The site did not delete the entry"
+          }
+        }
+      }
     }
   },
   "definitions": {

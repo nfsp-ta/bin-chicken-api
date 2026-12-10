@@ -103,12 +103,25 @@ curl -u "your.username:your-password" http://localhost:3000/projects
 | `utils.ts` | Date/time helpers and the zod body-validation middleware |
 | `swagger.ts` | Generates `swagger-output.json` from the routes and zod models |
 | `controllers/projects.ts` | `/projects`, roles and work types |
-| `controllers/time-entries.ts` | `/time-entries` (GET and POST) |
+| `controllers/time-entries.ts` | `/time-entries` (GET, POST and DELETE) |
 | `models/` | zod schemas and inferred types for requests and responses |
-| `types.d.ts` | Extends Express's `Request` (`projectId`, `date`) |
+| `types.d.ts` | Extends Express's `Request` (`projectId`, `timeEntryId`, `date`) |
 | `swagger-output.json` | Generated OpenAPI spec (committed on purpose) |
 | `dist/` | Build output (git-ignored) |
 | `Dockerfile`, `deploy/` | Container image and TrueNAS + nginx deployment (see [deploy/README.md](deploy/README.md)) |
+
+## Deleting a time entry
+
+`DELETE /time-entries/{timeEntryId}?date=YYYY-MM-DD` deletes one entry. The site only shows a week at a time, so `date` (the day the entry is on, as returned by `GET /time-entries`) is required to find it.
+
+- `200` with the entry as it was before deleting, so a client can recreate it with `POST /time-entries` if needed.
+- `400` for a non-numeric id or a missing or invalid `date`.
+- `404` when no entry with that id is on that day.
+- `409` when the site did not delete it, with the site's message if it showed one.
+
+```bash
+curl -u "your.username:your-password" -X DELETE "http://localhost:3000/time-entries/1370674?date=2026-12-12"
+```
 
 ## Gotchas
 

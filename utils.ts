@@ -28,6 +28,10 @@ export const toCalendarDayNumber = ({ year, month, day }: IsoDate): number =>
 export const toSiteDate = ({ year, month, day }: IsoDate): string =>
   `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}/${year}`;
 
+// { year: 2026, month: 10, day: 7 } -> "2026-10-07"
+export const toIsoDate = ({ year, month, day }: IsoDate): string =>
+  `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
 // "8:45 AM" -> "08:45"
 export const to24HourTime = (value: string): string => {
   const match = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(value?.trim() ?? '');
