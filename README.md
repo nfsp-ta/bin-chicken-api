@@ -110,19 +110,6 @@ curl -u "your.username:your-password" http://localhost:3000/projects
 | `dist/` | Build output (git-ignored) |
 | `Dockerfile`, `deploy/` | Container image and TrueNAS + nginx deployment (see [deploy/README.md](deploy/README.md)) |
 
-## Deleting a time entry
-
-`DELETE /time-entries/{timeEntryId}?date=YYYY-MM-DD` deletes one entry. The site only shows a week at a time, so `date` (the day the entry is on, as returned by `GET /time-entries`) is required to find it.
-
-- `200` with the entry as it was before deleting, so a client can recreate it with `POST /time-entries` if needed.
-- `400` for a non-numeric id or a missing or invalid `date`.
-- `404` when no entry with that id is on that day.
-- `409` when the site did not delete it, with the site's message if it showed one.
-
-```bash
-curl -u "your.username:your-password" -X DELETE "http://localhost:3000/time-entries/1370674?date=2026-12-12"
-```
-
 ## Gotchas
 
 - **Requests are slow-ish.** Each one launches a browser, signs in and loads a page, so expect seconds rather than milliseconds.
