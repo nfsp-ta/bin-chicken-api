@@ -103,9 +103,9 @@ curl -u "your.username:your-password" http://localhost:3000/projects
 | `utils.ts` | Date/time helpers and the zod body-validation middleware |
 | `swagger.ts` | Generates `swagger-output.json` from the routes and zod models |
 | `controllers/projects.ts` | `/projects`, roles and work types |
-| `controllers/time-entries.ts` | `/time-entries` (GET and POST) |
+| `controllers/time-entries.ts` | `/time-entries` (GET, POST and DELETE) |
 | `models/` | zod schemas and inferred types for requests and responses |
-| `types.d.ts` | Extends Express's `Request` (`projectId`, `date`) |
+| `types.d.ts` | Extends Express's `Request` (`projectId`, `timeEntryId`, `date`) |
 | `swagger-output.json` | Generated OpenAPI spec (committed on purpose) |
 | `dist/` | Build output (git-ignored) |
 | `Dockerfile`, `deploy/` | Container image and TrueNAS + nginx deployment (see [deploy/README.md](deploy/README.md)) |

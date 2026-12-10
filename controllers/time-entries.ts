@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { withSitePage } from '../site.js';
+import { postBack, withSitePage } from '../site.js';
+import type { Page } from 'playwright';
+import type { IsoDate } from '../utils.js';
 import { NewTimeEntrySchema } from '../models/index.js';
 import type { CreatedTimeEntry, NewTimeEntry, TimeEntry } from '../models/index.js';
-import { parseIsoDate, toCalendarDayNumber, toSiteDate, toSiteTime, to24HourTime, validateBody } from '../utils.js';
+import { parseIsoDate, toCalendarDayNumber, toIsoDate, toSiteDate, toSiteTime, to24HourTime, validateBody } from '../utils.js';
 
 // Globals defined by the time tracking site's own page script; only referenced
 // inside page.evaluate() callbacks, which run in the browser.
@@ -13,55 +15,17 @@ declare const arrWorkType: string[][] | undefined;
 
 export const timeEntriesRouter = Router();
 
-// Rejects a missing or invalid ?date= before a browser is launched.
-const requireDateQuery = (req: Request, res: Response, next: NextFunction) => {
-  req.date = parseIsoDate(req.query.date);
-  if (!req.date) {
-    return res.status(400).send({ error: 'Query parameter "date" is required and must be a valid date in YYYY-MM-DD format.' });
-  }
-  next();
-};
+// Shows the calendar week containing the given day. Selecting a day in the
+// calendar posts the form back with the day's number as the event argument.
+const showWeekOf = (page: Page, date: IsoDate) =>
+  postBack(page, 'ctl00$MPContent$calTimeEntry', String(toCalendarDayNumber(date)));
 
-timeEntriesRouter.get('/time-entries', requireDateQuery, withSitePage(async (req, page) => {
-  // #swagger.responses[200] = { description: 'OK', schema: [{ $ref: '#/definitions/TimeEntry' }] }
-  // #swagger.parameters['date'] = { in: 'query', required: true, type: 'string', format: 'date', description: 'Day to list time entries for, as YYYY-MM-DD.' }
-  const date = req.date!;
+// Reads the time entries for one day. Shows that day's week first, then reads the
+// entries the page embeds, with role and work type lookups, as global arrays.
+// See the "// N = field" comments in the page's inline script.
+const readTimeEntries = async (page: Page, date: IsoDate): Promise<TimeEntry[]> => {
+  await showWeekOf(page, date);
 
-  // Selecting a day in the calendar posts the form back to show the week
-  // containing that day. The site's own __doPostBack goes through the MS Ajax
-  // PageRequestManager, whose caller inspection throws under Playwright's
-  // strict-mode evaluate wrapper (and fails silently from a timer). So fill in
-  // the standard WebForms hidden fields and submit the form directly, which is
-  // what the plain __doPostBack does, and gives a real navigation to wait on.
-  await Promise.all([
-    // The POST response arrives before the new document is in place, so wait
-    // for the new page's load event, not the response, or later evaluate()
-    // calls can run in the old page's context as it is torn down.
-    page.waitForEvent('load'),
-    page.evaluate(
-      (dayNumber: number) => {
-        const form = document.forms[0]!;
-        const field = (name: string) => {
-          let input = form.elements.namedItem(name) as HTMLInputElement | null;
-          if (!input) {
-            input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = name;
-            form.appendChild(input);
-          }
-          return input;
-        };
-        field('__EVENTTARGET').value = 'ctl00$MPContent$calTimeEntry';
-        field('__EVENTARGUMENT').value = String(dayNumber);
-        form.submit();
-      },
-      toCalendarDayNumber(date),
-    ),
-  ]);
-  await page.waitForLoadState('networkidle');
-
-  // The page embeds the week's entries, plus role and work type lookups, as
-  // global arrays. See the "// N = field" comments in the page's inline script.
   const siteDate = toSiteDate(date);
   const rows = await page.evaluate((siteDate: string) => {
     const entries = typeof arrTimeEntries === 'undefined' ? [] : arrTimeEntries;
@@ -94,15 +58,29 @@ timeEntriesRouter.get('/time-entries', requireDateQuery, withSitePage(async (req
       }));
   }, siteDate);
 
-  const timeEntries: TimeEntry[] = rows
+  return rows
     .map(row => ({
       ...row,
-      date: req.query.date as string,
+      date: toIsoDate(date),
       startTime: to24HourTime(row.startTime),
       endTime: to24HourTime(row.endTime),
     }))
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
-  return timeEntries;
+};
+
+// Rejects a missing or invalid ?date= before a browser is launched.
+const requireDateQuery = (req: Request, res: Response, next: NextFunction) => {
+  req.date = parseIsoDate(req.query.date);
+  if (!req.date) {
+    return res.status(400).send({ error: 'Query parameter "date" is required and must be a valid date in YYYY-MM-DD format.' });
+  }
+  next();
+};
+
+timeEntriesRouter.get('/time-entries', requireDateQuery, withSitePage(async (req, page) => {
+  // #swagger.responses[200] = { description: 'OK', schema: [{ $ref: '#/definitions/TimeEntry' }] }
+  // #swagger.parameters['date'] = { in: 'query', required: true, type: 'string', format: 'date', description: 'Day to list time entries for, as YYYY-MM-DD.' }
+  return readTimeEntries(page, req.date!);
 }));
 
 timeEntriesRouter.post('/time-entries', validateBody(NewTimeEntrySchema), withSitePage(async (req, page) => {
@@ -169,4 +147,52 @@ timeEntriesRouter.post('/time-entries', validateBody(NewTimeEntrySchema), withSi
   req.res!.status(201);
   const created: CreatedTimeEntry = { ...entry, timeEntryId: Math.max(...newIds) };
   return created;
+}));
+
+
+timeEntriesRouter.param('timeEntryId', (req: Request, res: Response, next: NextFunction, val: string) => {
+  req.timeEntryId = /^\d+$/.test(val) ? Number.parseInt(val, 10) : undefined;
+  if (!req.timeEntryId) {
+    return res.status(400).send({ error: 'Path parameter "timeEntryId" must be a positive whole number.' });
+  }
+  next();
+});
+
+timeEntriesRouter.delete('/time-entries/:timeEntryId', requireDateQuery, withSitePage(async (req, page) => {
+  // #swagger.parameters['timeEntryId'] = { in: 'path', required: true, type: 'integer', description: 'From GET /time-entries.' }
+  // #swagger.parameters['date'] = { in: 'query', required: true, type: 'string', format: 'date', description: 'Day the time entry is on, as YYYY-MM-DD. The site only shows one week at a time, so it needs the day to find the entry.' }
+  // #swagger.responses[200] = { description: 'Deleted. The body is the entry as it was before deleting.', schema: { $ref: '#/definitions/TimeEntry' } }
+  // #swagger.responses[400] = { description: 'Invalid time entry id or date' }
+  // #swagger.responses[401] = { description: 'Missing or invalid credentials' }
+  // #swagger.responses[404] = { description: 'No time entry with that id on that day' }
+  // #swagger.responses[409] = { description: 'The site did not delete the entry' }
+  const date = req.date!;
+  const timeEntryId = req.timeEntryId!;
+
+  const entry = (await readTimeEntries(page, date)).find(e => e.timeEntryId === timeEntryId);
+  if (!entry) {
+    req.res!.status(404);
+    return { error: `No time entry ${timeEntryId} on ${toIsoDate(date)}.` };
+  }
+
+  // Do what clicking the entry and then "Delete This Entry" does: populatetimeentry()
+  // loads the entry into the form (and sets #txtEntryID, which says which entry to
+  // delete), and the button posts the form back. The button's ConfirmDelete()
+  // dialog is skipped because the postback is sent directly.
+  await page.evaluate((id: number) => {
+    (window as unknown as { populatetimeentry: (id: string) => void }).populatetimeentry(String(id));
+  }, timeEntryId);
+  await postBack(page, 'ctl00$MPContent$btnDeleteEntry', '');
+
+  // The site reports problems by redisplaying the page, not with an HTTP error,
+  // so read any message now, then check the entry is really gone.
+  const siteMessage = await page.evaluate(() =>
+    document.querySelector('#lblErrorMessage')?.textContent?.replace(/\s+/g, ' ').trim() || null);
+  const stillThere = (await readTimeEntries(page, date)).some(e => e.timeEntryId === timeEntryId);
+  if (stillThere) {
+    req.res!.status(409);
+    return { error: siteMessage ?? 'The Bin Chicken clutches this time entry and will not let it go.' };
+  }
+
+  return entry;
 }));
