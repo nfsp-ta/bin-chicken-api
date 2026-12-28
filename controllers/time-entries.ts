@@ -196,3 +196,61 @@ timeEntriesRouter.delete('/time-entries/:timeEntryId', requireDateQuery, withSit
 
   return entry;
 }));
+
+timeEntriesRouter.put('/time-entries/:timeEntryId', requireDateQuery, validateBody(NewTimeEntrySchema), withSitePage(async (req, page) => {
+  // #swagger.parameters['timeEntryId'] = { in: 'path', required: true, type: 'integer', description: 'From GET /time-entries.' }
+  // #swagger.parameters['date'] = { in: 'query', required: true, type: 'string', format: 'date', description: 'Day the time entry is currently on, as YYYY-MM-DD. The site only shows one week at a time, so it needs the day to find the entry. To move the entry to another day, put the new day in the body.' }
+  // #swagger.parameters['body'] = { in: 'body', required: true, description: 'The new values. Replaces every field of the time entry, so send all of them.', schema: { $ref: '#/definitions/NewTimeEntry' } }
+  // #swagger.responses[200] = { description: 'Updated. The body is the entry as the site now shows it.', schema: { $ref: '#/definitions/TimeEntry' } }
+  // #swagger.responses[400] = { description: 'Invalid time entry id, date or request body' }
+  // #swagger.responses[401] = { description: 'Missing or invalid credentials' }
+  // #swagger.responses[404] = { description: 'No time entry with that id on that day' }
+  // #swagger.responses[409] = { description: 'The site did not save the changes, e.g. the entry would overlap another time entry' }
+  const timeEntryId = req.timeEntryId!;
+  const update: NewTimeEntry = req.body;
+
+  const existing = (await readTimeEntries(page, req.date!)).find(e => e.timeEntryId === timeEntryId);
+  if (!existing) {
+    req.res!.status(404);
+    return { error: `No time entry ${timeEntryId} on ${toIsoDate(req.date!)}.` };
+  }
+
+  // Load the entry into the form as clicking it does; populatetimeentry() sets
+  // #txtEntryID, so "Save Changes" updates that entry instead of adding one.
+  await page.evaluate((id: number) => {
+    (window as unknown as { populatetimeentry: (id: string) => void }).populatetimeentry(String(id));
+  }, timeEntryId);
+
+  const newDate = parseIsoDate(update.date)!;
+  // Set the date without pressing Enter: Enter posts the page back, which would
+  // forget the entry loaded above.
+  await page.locator('#txtDate').fill(toSiteDate(newDate));
+  await page.locator('#ddlStartTime').selectOption(toSiteTime(update.startTime));
+  await page.locator('#ddlEndTime').selectOption(toSiteTime(update.endTime));
+  await page.locator('#ddlProject').selectOption(`${update.projectId}`);
+  await page.locator('#ddlRole').selectOption(`${update.roleId}`);
+  await page.locator('#ddlWorkType').selectOption(`${update.workTypeId}`);
+  await page.locator('#txtPublicNotes').fill(update.publicNotes);
+
+  await page.getByRole('link', { name: 'Save Changes' }).click();
+  await page.waitForLoadState('networkidle');
+
+  // The site reports problems (e.g. an overlap) by redisplaying the page, so
+  // read the message, then check the entry really has the new values.
+  const siteMessage = await page.evaluate(() =>
+    document.querySelector('#lblErrorMessage')?.textContent?.replace(/\s+/g, ' ').trim() || null);
+  const saved = (await readTimeEntries(page, newDate)).find(e => e.timeEntryId === timeEntryId);
+  const applied = saved
+    && saved.startTime === update.startTime
+    && saved.endTime === update.endTime
+    && saved.projectId === update.projectId
+    && saved.roleId === update.roleId
+    && saved.workTypeId === update.workTypeId
+    && saved.publicNotes.trim() === update.publicNotes;
+  if (!saved || !applied) {
+    req.res!.status(409);
+    return { error: siteMessage ?? 'The Bin Chicken refuses to alter this time entry. It is perfect as it is.' };
+  }
+
+  return saved;
+}));
